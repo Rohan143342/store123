@@ -1,0 +1,265 @@
+// server/prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String     @id @default(uuid())
+  email         String     @unique
+  password      String
+  name          String?
+  stripeCustomerId String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  stores        Store[]
+  products      Product[]
+  courses       Course[]
+  bookings      Booking[]
+  memberships   Membership[]
+  emailLists    EmailList[]
+}
+
+model Store {
+  id            String     @id @default(uuid())
+  name          String
+  slug          String     @unique
+  description   String?
+  userId        String
+  user          User       @relation(fields: [userId], references: [id])
+  products      Product[]
+  courses       Course[]
+  bookings      Booking[]
+  memberships   Membership[]
+  emailLists    EmailList[]
+  customDomain  String?
+  plan          Plan       @default(FREE)
+  isActive      Boolean    @default(true)
+  autoDmEnabled Boolean    @default(false)
+  autoDmKeyword String?
+  autoDmMessage String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+enum Plan {
+  FREE
+  CREATOR
+  CREATOR_PRO
+}
+
+model Product {
+  id            String     @id @default(uuid())
+  name          String
+  description   String?
+  price         Float
+  currency      String     @default("USD")
+  fileUrl       String?
+  imageUrl      String?
+  storeId       String
+  store         Store      @relation(fields: [storeId], references: [id])
+  purchases     Purchase[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model Course {
+  id            String     @id @default(uuid())
+  title         String
+  description   String?
+  imageUrl      String?
+  videos        Video[]
+  storeId       String
+  store         Store      @relation(fields: [storeId], references: [id])
+  purchases     Purchase[]
+  modules       Module[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model Module {
+  id            String     @id @default(uuid())
+  title         String
+  description   String?
+  order         Int
+  courseId      String
+  course        Course     @relation(fields: [courseId], references: [id])
+  lessons       Lesson[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model Lesson {
+  id            String     @id @default(uuid())
+  title         String
+  description   String?
+  videoUrl      String?
+  content       String?
+  order         Int
+  moduleId      String
+  module        Module     @relation(fields: [moduleId], references: [id])
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model Video {
+  id            String     @id @default(uuid())
+  title         String
+  description   String?
+  url           String
+  courseId      String?
+  course        Course?    @relation(fields: [courseId], references: [id])
+  lessonId      String?
+  lesson        Lesson?    @relation(fields: [lessonId], references: [id])
+  duration      Int?
+  order         Int
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model Booking {
+  id            String     @id @default(uuid())
+  title         String
+  description   String?
+  duration      Int        // in minutes
+  price         Float
+  storeId       String
+  store         Store      @relation(fields: [storeId], references: [id])
+  availabilities Availability[]
+  sessions      Session[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model Availability {
+  id            String     @id @default(uuid())
+  dayOfWeek     Int        // 0-6 (Sunday-Saturday)
+  startTime     String     // HH:mm format
+  endTime       String     // HH:mm format
+  bookingId     String
+  booking       Booking    @relation(fields: [bookingId], references: [id])
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model Session {
+  id            String     @id @default(uuid())
+  userId        String
+  user          User       @relation(fields: [userId], references: [id])
+  bookingId     String
+  booking       Booking    @relation(fields: [bookingId], references: [id])
+  startTime     DateTime
+  endTime       DateTime
+  zoomLink      String?
+  status        SessionStatus @default(SCHEDULED)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+enum SessionStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+model Membership {
+  id            String     @id @default(uuid())
+  name          String
+  description   String?
+  price         Float
+  billingPeriod BillingPeriod
+  features      String[]
+  storeId       String
+  store         Store      @relation(fields: [storeId], references: [id])
+  subscribers   Subscription[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+enum BillingPeriod {
+  MONTHLY
+  YEARLY
+}
+
+model Subscription {
+  id            String     @id @default(uuid())
+  userId        String
+  user          User       @relation(fields: [userId], references: [id])
+  membershipId  String
+  membership    Membership @relation(fields: [membershipId], references: [id])
+  stripeSubscriptionId String
+  status        SubscriptionStatus
+  currentPeriodEnd DateTime
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  INCOMPLETE
+}
+
+model EmailList {
+  id            String     @id @default(uuid())
+  name          String
+  description   String?
+  storeId       String
+  store         Store      @relation(fields: [storeId], references: [id])
+  subscribers   EmailSubscriber[]
+  emails        Email[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model EmailSubscriber {
+  id            String     @id @default(uuid())
+  email         String
+  name          String?
+  emailListId   String
+  emailList     EmailList  @relation(fields: [emailListId], references: [id])
+  subscribedAt  DateTime   @default(now())
+  unsubscribed  Boolean    @default(false)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model Email {
+  id            String     @id @default(uuid())
+  subject       String
+  content       String
+  emailListId   String
+  emailList     EmailList  @relation(fields: [emailListId], references: [id])
+  sentAt        DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model Purchase {
+  id            String     @id @default(uuid())
+  userId        String
+  user          User       @relation(fields: [userId], references: [id])
+  productId     String?
+  product       Product?   @relation(fields: [productId], references: [id])
+  courseId      String?
+  course        Course?    @relation(fields: [courseId], references: [id])
+  membershipId  String?
+  membership    Membership? @relation(fields: [membershipId], references: [id])
+  amount        Float
+  currency      String     @default("USD")
+  stripePaymentId String
+  status        PaymentStatus
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+enum PaymentStatus {
+  SUCCESS
+  FAILED
+  PENDING
+}
